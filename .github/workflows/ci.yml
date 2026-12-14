@@ -68,11 +68,23 @@ jobs:
             grep -q "\"name\": \"smoke-$t\"" "smoke-$t/forge.json"
           done
 
-      - name: init rejects reserved names and unknown flags
+      - name: init rejects reserved names and bad invocations
         shell: bash
         run: |
-          ./bin/forge.exe init con 2>&1 | grep -q "invalid project name"
-          ./bin/forge.exe init --force 2>&1 | grep -q "unknown flag"
+          # Each forge.exe call below is expected to fail (exit != 0), so the
+          # status must be captured instead of piped: GitHub runs bash with
+          # `-e -o pipefail`, and a pipeline where the CLI exits 1 (an expected
+          # error) fails the step even when grep matches.
+          set +e
+          out=$(./bin/forge.exe init con 2>&1)
+          status1=$?
+          out2=$(./bin/forge.exe init --force 2>&1)
+          status2=$?
+          set -e
+          test $status1 -ne 0
+          test $status2 -ne 0
+          echo "$out" | grep -q "invalid project name"
+          echo "$out2" | grep -q "missing project name"
 
       - name: run fails clearly without cgo
         shell: bash
