@@ -1,0 +1,5 @@
+# Force LF line endings for Go sources on every checkout. gofmt reports CRLF
+# files as needing formatting (golang/go#16355), so without this the gofmt
+# check in CI fails on Windows runners, where Git for Windows defaults to
+# core.autocrlf=true and rewrites LF to CRLF on checkout.
+*.go text eol=lf

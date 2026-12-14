@@ -17,6 +17,7 @@ package vec0
 
 /*
 #cgo CFLAGS: -DSQLITE_CORE -I${SRCDIR}
+#cgo !windows LDFLAGS: -lm
 #include <stdlib.h>
 #include "sqlite-vec.h"
 */

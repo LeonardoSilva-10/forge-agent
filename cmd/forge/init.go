@@ -187,10 +187,15 @@ func cmdInit(args []string) error {
 
 // projectPath splits the `forge init` argument into the directory to create
 // and the project name used in generated files. Paths — including absolute
-// ones — are supported so `forge init scratch/my-agent` works; only the final
+// ones and Windows-style backslash separators — are supported so
+// `forge init scratch/my-agent` works on every platform; only the final
 // component has to be a valid project name.
 func projectPath(raw string) (dir, name string, err error) {
-	name = filepath.Base(filepath.Clean(raw))
+	// Accept both '/' and '\' as separators on every platform: a path typed
+	// on Windows (`scratch\my-agent`) must behave the same on Unix, so only
+	// the final component is used as the project name.
+	normalized := strings.ReplaceAll(raw, "\\", string(filepath.Separator))
+	name = filepath.Base(filepath.Clean(normalized))
 	if raw == "" || name == "." || name == ".." || !isValidProjectName(name) {
 		return "", "", fmt.Errorf("forge init: invalid project name %q "+
 			"(use 2-64 chars: lowercase letters, digits, '-', '_'; must start with a letter or digit)", raw)
@@ -198,14 +203,14 @@ func projectPath(raw string) (dir, name string, err error) {
 
 	// init writes files: never let a path component climb out of the
 	// directory the user named. isAbs is preserved for the real dir.
-	for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+	for _, part := range strings.FieldsFunc(normalized, func(r rune) bool {
 		return r == '/' || r == '\\'
 	}) {
 		if part == ".." {
 			return "", "", fmt.Errorf("forge init: project path %q must not contain '..'", raw)
 		}
 	}
-	return filepath.Clean(raw), name, nil
+	return filepath.Clean(normalized), name, nil
 }
 
 // isValidProjectName restricts names to a portable, shell-friendly set.
