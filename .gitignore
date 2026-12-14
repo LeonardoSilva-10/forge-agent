@@ -1,0 +1,27 @@
+# Build artifacts
+/bin/
+/deps/
+*.exe
+
+# Forge runtime artifacts
+.forge/
+*.sqlite
+*.sqlite-wal
+
+# OS noise
+.DS_Store
+Thumbs.db
+
+# Editor noise
+.vscode/
+.idea/
+*.swp
+
+# Go test/coverage output
+*.test
+*.out
+coverage.html
+
+# Local scratch space for manual checks (agent scripts, benchmark output)
+/scratch/
+*.log

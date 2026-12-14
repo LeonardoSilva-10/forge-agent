@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  # Full engine build: cgo + QuickJS (pinned), real `forge run`.
+  linux-cgo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build QuickJS (pinned commit)
+        run: make deps
+
+      - name: Build forge (cgo)
+        run: |
+          CGO_ENABLED=1 go build -trimpath -o bin/forge ./cmd/forge
+          ./bin/forge version
+
+      - name: Run the example agent
+        run: ./bin/forge run examples/hello.ts
+
+      - name: Infinite loops are interrupted by --timeout
+        run: |
+          printf 'while (true) {}\n' > /tmp/loop.ts
+          if ./bin/forge run /tmp/loop.ts --timeout=300ms; then
+            echo "expected the run to be interrupted"; exit 1
+          fi
+
+      - name: go test (cgo)
+        run: CGO_ENABLED=1 go test ./...
+
+  # No-cgo build: proves the CLI, scaffolding and transpiler work everywhere.
+  windows-nocgo:
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: gofmt
+        shell: bash
+        run: test -z "$(gofmt -l .)"
+
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -trimpath -o bin/forge.exe ./cmd/forge
+
+      - name: init produces all four templates
+        shell: bash
+        run: |
+          for t in agent mcp-server rag mcp-client; do
+            ./bin/forge.exe init "smoke-$t" --template=$t
+            test -f "smoke-$t/agent.ts"
+            test -f "smoke-$t/forge.json"
+            grep -q "\"template\": \"$t\"" "smoke-$t/forge.json"
+            grep -q "\"name\": \"smoke-$t\"" "smoke-$t/forge.json"
+          done
+
+      - name: init rejects reserved names and unknown flags
+        shell: bash
+        run: |
+          ./bin/forge.exe init con 2>&1 | grep -q "invalid project name"
+          ./bin/forge.exe init --force 2>&1 | grep -q "unknown flag"
+
+      - name: run fails clearly without cgo
+        shell: bash
+        run: |
+          set +e
+          out=$(./bin/forge.exe run smoke-agent/agent.ts 2>&1)
+          status=$?
+          set -e
+          test $status -ne 0
+          echo "$out" | grep -q "built without cgo"
